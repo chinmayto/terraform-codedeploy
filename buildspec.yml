@@ -1,0 +1,43 @@
+version: 0.2
+
+# CodeBuild fetches the pre-planned Terraform artifact from Nexus and
+# packages it into a CodeDeploy-ready bundle. No plan generation here.
+
+env:
+  parameter-store:
+    NEXUS_USERNAME: "$NEXUS_USERNAME_PARAM"
+    NEXUS_PASSWORD: "$NEXUS_PASSWORD_PARAM"
+
+phases:
+  pre_build:
+    commands:
+      - echo "Fetching artifact from Nexus"
+      - |
+        ARTIFACT_URL="${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_ARTIFACT_PATH}"
+        curl -sSLf -u "${NEXUS_USERNAME}:${NEXUS_PASSWORD}" \
+          -o nexus_artifact.zip \
+          "${ARTIFACT_URL}"
+      - unzip -q nexus_artifact.zip -d tf_workspace
+      - |
+        if [ ! -f "tf_workspace/${TF_WORKING_DIR}/tfplan" ]; then
+          echo "ERROR: tfplan not found in artifact" >&2
+          exit 1
+        fi
+
+  build:
+    commands:
+      - echo "Packaging deployment bundle"
+      - cp appspec.yml tf_workspace/
+      - cp -r scripts/ tf_workspace/
+      - cd tf_workspace && zip -qr "$CODEBUILD_SRC_DIR/deploy_bundle.zip" .
+
+  post_build:
+    commands:
+      - echo "Uploading bundle to S3 for audit"
+      - aws s3 cp "$CODEBUILD_SRC_DIR/deploy_bundle.zip" \
+          "s3://${ARTIFACT_BUCKET}/builds/${CODEBUILD_BUILD_ID}/deploy_bundle.zip"
+
+artifacts:
+  files:
+    - deploy_bundle.zip
+  discard-paths: yes

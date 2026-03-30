@@ -1,0 +1,21 @@
+project_name        = "myapp"
+environment         = "dev"
+aws_region          = "us-east-1"
+
+nexus_url           = "https://nexus.example.com"
+nexus_repository    = "terraform-releases"
+nexus_artifact_path = "com/example/infra/1.0.0/infra-1.0.0.zip"
+
+nexus_username_ssm_param = "/nexus/username"
+nexus_password_ssm_param = "/nexus/password"
+
+terraform_version     = "1.7.5"
+terraform_working_dir = "."
+
+deploy_instance_tag_key   = "Role"
+deploy_instance_tag_value = "terraform-runner"
+
+tags = {
+  Team    = "platform"
+  CostCenter = "engineering"
+}
